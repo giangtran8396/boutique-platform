@@ -453,3 +453,52 @@ Cẩn thận: `Ctrl+D` xóa, `e` sửa. Luôn nhìn `Context:` trước.
 - [ ] Bước 6: tăng tải, xem HPA scale lên/xuống
 - [ ] Phá rồi sửa: xóa pod frontend, xóa pod redis-cart, image sai tag, OOMKilled adservice
       (đã gặp OOMKilled thật với cartservice)
+
+### Phá 1: Xóa pod frontend
+- Lệnh: `kubectl delete pod -l app=frontend` (sau khi kiểm tra context!)
+- Pod mới cùng ReplicaSet (`54b9f9678`), chỉ đổi đuôi, RESTARTS 0 = pod mới
+- ReplicaSet tạo pod bù **ngay khi** pod cũ Terminating, không đợi chết hẳn
+- Pod mới Running sau 1s, READY 1/1 sau 11s → tự hồi phục
+- `kubectl delete` mặc định đợi pod biến mất (lần này 1s vì frontend thoát ngay khi nhận SIGTERM, trạng thái Error)
+- `port-forward` gắn vào một pod cố định → pod chết thì "lost connection", KHÔNG tự nối lại
+- Người dùng thật đi qua Service → tự chuyển sang pod READY khác
+- Sự cố bên lề: chạy delete ở cửa sổ chưa study-on → lệnh rơi vào cluster công việc (không tìm thấy gì). Luôn kiểm tra context.
+
+### Phá 2: Xóa pod redis-cart
+- Volume: `emptyDir` → vòng đời gắn với **pod**, không gắn với container
+  - Container restart → dữ liệu **còn** (redis-cart RESTARTS 2 mà giỏ vẫn còn)
+  - Pod bị xóa → pod mới nhận thư mục trống → **mất** toàn bộ giỏ hàng
+- Pod mới 1/1 sau 8s, cùng ReplicaSet
+- Ảnh hưởng dây chuyền: redis-cart → cartservice → frontend (xem giỏ) + checkoutservice (đặt hàng)
+- Log `--tail=20` không thấy lỗi vì sự cố đã bị log mới đẩy đi → tìm theo thời gian: `--since=15m`
+- Dữ liệu quan trọng cần PersistentVolume / dịch vụ quản lý bên ngoài / backup (Lab 4, Lab 8)
+- Log tìm theo thời gian (`--since=15m`), chú ý log ghi UTC: 08:10Z = 15:10 (UTC+7)
+- Diễn biến ~7s: Connection reset (Redis chết giữa request) → ConnectTimeout 5000ms → tự kết nối lại
+- cartservice KHÔNG restart, thư viện Redis tự reconnect (tự hồi phục ở tầng ứng dụng)
+- Lỗi lan lên frontend: cả trang chủ và trang sản phẩm lỗi, vì mọi trang đều lấy số món trong giỏ
+- So sánh: ads lỗi = warning, trang vẫn hiển thị (graceful degradation); cart lỗi = error, cả trang hỏng
+- Nhiễu: `169.254.169.254` = metadata server của GCP, không có trên kind, bỏ qua
+
+
+### Phá 3: Image sai tag + rollout undo
+- `kubectl set image deployment/currencyservice server=...:v9.9.9` (set image bắt buộc chỉ định container)
+- ReplicaSet mới VẪN được tạo: controller chỉ so YAML, không kiểm tra image tồn tại
+- Scheduler báo Scheduled thành công; lỗi chỉ lộ ra ở kubelet (bước cuối)
+- ErrImagePull (vừa thất bại) ↔ ImagePullBackOff (đang chờ), khoảng chờ tăng dần
+- Đọc dòng `Failed` trong Events để biết nguyên nhân: not found / unauthorized / timeout / sai kiến trúc
+- Rolling update: pod cũ giữ nguyên đến khi pod mới READY → service KHÔNG gián đoạn
+- `rollout status` kẹt; sau progressDeadlineSeconds (600s) chỉ báo ProgressDeadlineExceeded, KHÔNG tự rollback
+- `kubectl rollout undo` → dùng lại ReplicaSet cũ (6478b9fcf7), ReplicaSet lỗi về 0 → pod lỗi bị xóa
+- Rollback tức thì, không tạo pod mới vì pod cũ chưa từng bị xóa
+- Warning last-applied-configuration: lệnh set/undo làm cluster lệch khỏi file (drift).
+  `kubectl apply` lại file sẽ ghi đè các sửa tay (cartservice 256Mi → 128Mi!). GitOps (Lab 3) giải quyết.
+
+### Phá 4: OOMKilled adservice
+- Hiện trạng: requests 180Mi, limits 300Mi, đang dùng 250Mi (83%)
+- `kubectl set resources deployment adservice -c server --limits=memory=100Mi --requests=memory=64Mi`
+- Chuỗi trạng thái: ContainerCreating → Running (13s) → OOMKilled (29s) → Running, RESTARTS 1
+  → OOMKilled (45s) → CrashLoopBackOff
+- Mỗi lần sống ~16s: Java chưa khởi động xong đã chạm trần 100Mi. READY luôn 0/1.
+- Container chết trong pod (tên giữ nguyên, RESTARTS tăng, `OOMKilled`, exit 137)
+  ≠ pod bị xóa (`Terminating`, pod mới tên mới)
+- Pod cũ vẫn 1/1 → rolling
