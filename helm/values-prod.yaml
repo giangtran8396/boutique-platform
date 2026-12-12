@@ -1,0 +1,3 @@
+loadGenerator:
+  # prod không được có đơn hàng giả, email giả, hay traffic giả trong số liệu.
+  create: false

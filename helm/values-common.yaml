@@ -1,0 +1,8 @@
+cartService:
+  resources:
+    requests:
+      memory: 128Mi
+    limits:
+      # .NET dùng ~134Mi khi chạy trên kind/arm64; 128Mi gây OOMKilled.
+      # Postmortem: NOTES.md mục 9. Manifest gốc 128Mi, chart 0.10.7 đã 256Mi.
+      memory: 256Mi
