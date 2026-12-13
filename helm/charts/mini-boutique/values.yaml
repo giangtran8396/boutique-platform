@@ -1,0 +1,38 @@
+image:
+  registry: us-central1-docker.pkg.dev/online-boutique-ci/microservices-demo
+  tag: v0.10.7
+
+frontend:
+  replicas: 1
+  port: 8080
+  resources:
+    requests:
+      cpu: 100m
+      memory: 64Mi
+    limits:
+      cpu: 200m
+      memory: 128Mi
+
+# Namespace chứa các service mà chart này "mượn"
+upstreamNamespace: boutique-dev
+
+upstreams:
+  CURRENCY_SERVICE_ADDR:           { host: currencyservice,           port: 7000 }
+  CART_SERVICE_ADDR:               { host: cartservice,               port: 7070 }
+  RECOMMENDATION_SERVICE_ADDR:     { host: recommendationservice,     port: 8080 }
+  SHIPPING_SERVICE_ADDR:           { host: shippingservice,           port: 50051 }
+  CHECKOUT_SERVICE_ADDR:           { host: checkoutservice,           port: 5050 }
+  AD_SERVICE_ADDR:                 { host: adservice,                 port: 9555 }
+  SHOPPING_ASSISTANT_SERVICE_ADDR: { host: shoppingassistantservice,  port: 80 }
+
+productcatalog:
+  replicas: 1
+  port: 3550
+  extraLatency: ""   # ví dụ "500ms" để giả lập chậm (Lab 5/8)
+  resources:
+    requests:
+      cpu: 100m
+      memory: 64Mi
+    limits:
+      cpu: 200m
+      memory: 128Mi
