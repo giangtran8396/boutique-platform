@@ -1,0 +1,8 @@
+apiVersion: kustomize.config.k8s.io/v1beta1
+kind: Kustomization
+
+# dev = base đầy đủ, giữ loadgenerator (traffic giả để lỗi lộ ra sớm, giống helm/values-dev.yaml).
+namespace: boutique-dev
+
+resources:
+  - ../../base

@@ -1,0 +1,25 @@
+apiVersion: kustomize.config.k8s.io/v1beta1
+kind: Kustomization
+
+# Online Boutique của Google, ghim đúng phiên bản đã dùng ở Lab 1 và chart Helm.
+resources:
+  - https://github.com/GoogleCloudPlatform/microservices-demo//kustomize/base?ref=v0.10.7
+
+patches:
+  # .NET dùng ~134Mi trên kind/arm64; base Google 128Mi gây OOMKilled (NOTES mục 9).
+  # Đặt ở base để mọi môi trường (dev, prod, sau này stage...) đều có. Tương đương helm/values-common.yaml.
+  - patch: |-
+      apiVersion: apps/v1
+      kind: Deployment
+      metadata:
+        name: cartservice
+      spec:
+        template:
+          spec:
+            containers:
+              - name: server
+                resources:
+                  requests:
+                    memory: 128Mi
+                  limits:
+                    memory: 256Mi

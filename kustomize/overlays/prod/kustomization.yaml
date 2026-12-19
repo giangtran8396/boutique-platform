@@ -1,0 +1,24 @@
+apiVersion: kustomize.config.k8s.io/v1beta1
+kind: Kustomization
+
+namespace: boutique-prod
+
+resources:
+  - ../../base
+
+components:
+  # prod: không đơn hàng/email giả (giống helm/values-prod.yaml).
+  - https://github.com/GoogleCloudPlatform/microservices-demo//kustomize/components/without-loadgenerator?ref=v0.10.7
+  # prod: không tự mở LoadBalancer ra ngoài; vào shop qua cổng chung (Ingress/Gateway, Lab 7).
+  - https://github.com/GoogleCloudPlatform/microservices-demo//kustomize/components/non-public-frontend?ref=v0.10.7
+
+patches:
+  # prod: frontend 2 bản, một pod chết thì shop vẫn sống.
+  # Chart Helm 0.10.7 KHÔNG làm được việc này (không có nút replicas).
+  - patch: |-
+      apiVersion: apps/v1
+      kind: Deployment
+      metadata:
+        name: frontend
+      spec:
+        replicas: 2
