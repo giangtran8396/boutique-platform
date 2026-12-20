@@ -6,3 +6,8 @@ namespace: boutique-dev
 
 resources:
   - ../../base
+
+images:
+  - name: us-central1-docker.pkg.dev/online-boutique-ci/microservices-demo/frontend
+    newName: ghcr.io/giangtran8396/frontend
+    newTag: c8cb532d5cb6874c41eb91ecc471cf3cc64b2147
