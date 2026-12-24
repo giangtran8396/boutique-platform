@@ -10,4 +10,4 @@ resources:
 images:
 - name: us-central1-docker.pkg.dev/online-boutique-ci/microservices-demo/frontend
   newName: ghcr.io/giangtran8396/frontend
-  newTag: a4a9ca75ce95eb4e2b2b2d6db67e7578b5af0d30
+  newTag: 806e043dcdcf30147a87f4823c6aa0d04f6f72c1
